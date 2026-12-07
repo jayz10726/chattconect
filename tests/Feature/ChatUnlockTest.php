@@ -1,0 +1,348 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AiPersonaUnlockPayment;
+use App\Models\AiPracticeMessage;
+use App\Models\Transaction;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class ChatUnlockTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_registration_opens_ai_chat_sessions_and_ignores_legacy_host_role_input(): void
+    {
+        config(['services.paystack.secret_key' => 'sk_test_example']);
+
+        $this->post(route('register'), [
+            'name' => 'New Member',
+            'email' => 'new-member@example.test',
+            'password' => 'password123',
+            'role' => 'host',
+            'adult' => '1',
+        ])->assertRedirect(route('inbox'));
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'new-member@example.test',
+            'role' => 'user',
+        ]);
+
+        $this->get(route('inbox'))
+            ->assertOk()
+            ->assertSee('Chat sessions')
+            ->assertSee('Available AI chat partners')
+            ->assertSee('Chats locked — activate to start chatting')
+            ->assertSee('Activate Account — KSh 100.00')
+            ->assertSee('Unlock to Chat')
+            ->assertSee('blur-sm')
+            ->assertViewHas('aiPersonas', fn ($aiPersonas) => $aiPersonas->count() === 30);
+    }
+
+    public function test_every_login_opens_ai_sessions_even_for_legacy_accounts(): void
+    {
+        config(['services.paystack.secret_key' => 'sk_test_example']);
+
+        $legacyAccount = $this->createUser('host');
+
+        $this->post(route('login'), [
+            'email' => $legacyAccount->email,
+            'password' => 'password',
+        ])->assertRedirect(route('inbox'));
+
+        $this->get(route('inbox'))
+            ->assertOk()
+            ->assertSee('Chat sessions')
+            ->assertSee('Activate Account — KSh 100.00')
+            ->assertViewHas('aiPersonas', fn ($aiPersonas) => $aiPersonas->count() === 30);
+    }
+
+    public function test_human_chat_and_host_checkout_routes_are_not_available(): void
+    {
+        $this->get('/chat/1')->assertNotFound();
+        $this->post('/paystack/chat/1')->assertNotFound();
+        $this->get('/paystack/chat/callback')->assertNotFound();
+    }
+
+    public function test_ai_persona_requires_unlock_before_chatting_for_any_account(): void
+    {
+        config([
+            'services.openai.key' => null,
+            'services.paystack.secret_key' => 'sk_test_example',
+        ]);
+        $account = $this->createUser('host');
+        $persona = 'sophie-martin';
+
+        $this->actingAs($account)
+            ->get(route('ai-practice.show', $persona))
+            ->assertOk()
+            ->assertSee('KSh 100.00')
+            ->assertSee('Activate Account');
+
+        $this->postJson(route('ai-practice.reply', $persona), ['message' => 'Habari?'])
+            ->assertForbidden();
+
+        $payment = $this->pendingAiPayment($account);
+        $payment->update(['status' => 'paid', 'paid_at' => now()]);
+
+        $this->postJson(route('ai-practice.reply', $persona), ['message' => 'Habari?'])
+            ->assertOk()
+            ->assertJsonStructure(['reply']);
+
+        $this->assertSame(2, AiPracticeMessage::count());
+        $this->get(route('ai-practice.show', $persona))
+            ->assertOk()
+            ->assertSee('Habari?');
+
+        $this->get(route('inbox'))
+            ->assertOk()
+            ->assertSee('AI chats unlocked')
+            ->assertDontSee('Unlock to Chat');
+        $this->postJson(route('ai-practice.reply', 'leo-fischer'), ['message' => 'Jambo?'])
+            ->assertOk();
+    }
+
+    public function test_activation_checkout_uses_configured_ksh_amount_and_all_chat_entitlement(): void
+    {
+        config(['services.paystack.secret_key' => 'sk_test_example']);
+        Http::fake([
+            'api.paystack.co/transaction/initialize' => function (Request $request) {
+                return Http::response([
+                    'status' => true,
+                    'data' => [
+                        'authorization_url' => 'https://checkout.paystack.com/ai-test',
+                        'reference' => $request->data()['reference'],
+                    ],
+                ]);
+            },
+        ]);
+
+        $account = $this->createUser('host');
+
+        $this->actingAs($account)
+            ->post(route('paystack.ai-practice.activate'))
+            ->assertRedirect('https://checkout.paystack.com/ai-test');
+
+        $payment = AiPersonaUnlockPayment::firstOrFail();
+        $this->assertSame('pending', $payment->status);
+        $this->assertSame($account->id, $payment->learner_id);
+        $this->assertSame('all-ai-chats', $payment->persona_slug);
+        $this->assertSame(10000, $payment->amount_kobo);
+        $this->assertSame(0, Transaction::count());
+
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://api.paystack.co/transaction/initialize'
+            && $request->data()['amount'] === 10000
+            && $request->data()['currency'] === 'KES'
+            && $request->data()['metadata']['payment_type'] === 'ai_chat_activation'
+            && $request->data()['metadata']['learner_id'] === $account->id
+            && $request->data()['metadata']['persona_slug'] === 'all-ai-chats'
+        );
+    }
+
+    public function test_verified_activation_unlocks_all_ai_chats_with_one_payment(): void
+    {
+        config(['services.paystack.secret_key' => 'sk_test_example']);
+        $account = $this->createUser('user');
+        $payment = $this->pendingGlobalActivation($account);
+        Http::fake([
+            'api.paystack.co/transaction/verify/*' => Http::response([
+                'status' => true,
+                'data' => $this->successfulActivationData($payment),
+            ]),
+        ]);
+
+        $this->actingAs($account)
+            ->get(route('paystack.ai-practice.callback', ['reference' => $payment->paystack_reference]))
+            ->assertRedirect(route('inbox'))
+            ->assertSessionHas('ok', 'Account activated. All AI chats are now unlocked.');
+
+        $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame(1, Transaction::where('type', 'ai_chat_activation_purchase')->count());
+        $this->assertSame(-10000, Transaction::where('type', 'ai_chat_activation_purchase')->value('amount_kobo'));
+
+        $this->get(route('inbox'))
+            ->assertOk()
+            ->assertSee('AI chats unlocked')
+            ->assertSee('Sophie Martin')
+            ->assertSee('Leo Fischer')
+            ->assertDontSee('Unlock to Chat');
+
+        $this->postJson(route('ai-practice.reply', 'leo-fischer'), ['message' => 'Habari?'])
+            ->assertOk()
+            ->assertJsonStructure(['reply']);
+        $this->assertSame(2, AiPracticeMessage::count());
+
+        $this->get(route('ai-practice.show', 'sophie-martin'))
+            ->assertOk()
+            ->assertSee('AI practice character')
+            ->assertDontSee('Activate Account');
+    }
+
+    public function test_verified_payment_unlocks_saved_ai_roleplay_once(): void
+    {
+        config(['services.paystack.secret_key' => 'sk_test_example']);
+        $account = $this->createUser('user');
+        $payment = $this->pendingAiPayment($account);
+        Http::fake([
+            'api.paystack.co/transaction/verify/*' => Http::response([
+                'status' => true,
+                'data' => $this->successfulAiPaystackData($payment),
+            ]),
+        ]);
+
+        $this->actingAs($account)
+            ->get(route('paystack.ai-practice.callback', ['reference' => $payment->paystack_reference]))
+            ->assertRedirect(route('ai-practice.show', $payment->persona_slug))
+            ->assertSessionHas('ok');
+        $this->get(route('paystack.ai-practice.callback', ['reference' => $payment->paystack_reference]));
+
+        $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame(1, Transaction::where('type', 'ai_persona_unlock_purchase')->count());
+        $this->assertSame(-10000, Transaction::where('type', 'ai_persona_unlock_purchase')->value('amount_kobo'));
+        $this->assertSame(0, Transaction::where('type', 'chat_unlock_earning')->count());
+
+        $this->postJson(route('ai-practice.reply', $payment->persona_slug), ['message' => 'Habari?'])
+            ->assertOk();
+        $this->assertSame(2, AiPracticeMessage::count());
+    }
+
+    public function test_ai_payment_webhook_is_signature_checked_and_idempotent(): void
+    {
+        $secret = 'sk_test_example';
+        config(['services.paystack.secret_key' => $secret]);
+        $account = $this->createUser('user');
+        $payment = $this->pendingAiPayment($account);
+        $payload = json_encode([
+            'event' => 'charge.success',
+            'data' => $this->successfulAiPaystackData($payment),
+        ], JSON_THROW_ON_ERROR);
+        $signature = hash_hmac('sha512', $payload, $secret);
+        $server = ['CONTENT_TYPE' => 'application/json', 'HTTP_X_PAYSTACK_SIGNATURE' => $signature];
+
+        $this->call('POST', route('paystack.webhook'), [], [], [], $server, $payload)->assertOk();
+        $this->call('POST', route('paystack.webhook'), [], [], [], $server, $payload)->assertOk();
+
+        $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame(1, Transaction::where('type', 'ai_persona_unlock_purchase')->count());
+    }
+
+    public function test_activation_webhook_unlocks_every_persona_once(): void
+    {
+        $secret = 'sk_test_example';
+        config(['services.paystack.secret_key' => $secret]);
+        $account = $this->createUser('user');
+        $payment = $this->pendingGlobalActivation($account);
+        $payload = json_encode([
+            'event' => 'charge.success',
+            'data' => $this->successfulActivationData($payment),
+        ], JSON_THROW_ON_ERROR);
+        $signature = hash_hmac('sha512', $payload, $secret);
+        $server = ['CONTENT_TYPE' => 'application/json', 'HTTP_X_PAYSTACK_SIGNATURE' => $signature];
+
+        $this->call('POST', route('paystack.webhook'), [], [], [], $server, $payload)->assertOk();
+        $this->call('POST', route('paystack.webhook'), [], [], [], $server, $payload)->assertOk();
+
+        $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame(1, Transaction::where('type', 'ai_chat_activation_purchase')->count());
+        $this->actingAs($account)
+            ->postJson(route('ai-practice.reply', 'leo-fischer'), ['message' => 'Jambo?'])
+            ->assertOk();
+    }
+
+    public function test_payment_verification_rejects_a_mismatched_amount(): void
+    {
+        config(['services.paystack.secret_key' => 'sk_test_example']);
+        $account = $this->createUser('user');
+        $payment = $this->pendingAiPayment($account);
+        $data = $this->successfulAiPaystackData($payment);
+        $data['amount'] = 9999;
+
+        Http::fake([
+            'api.paystack.co/transaction/verify/*' => Http::response([
+                'status' => true,
+                'data' => $data,
+            ]),
+        ]);
+
+        $this->actingAs($account)
+            ->get(route('paystack.ai-practice.callback', ['reference' => $payment->paystack_reference]))
+            ->assertRedirect(route('ai-practice.show', $payment->persona_slug))
+            ->assertSessionHasErrors('payment');
+
+        $this->assertSame('pending', $payment->fresh()->status);
+        $this->postJson(route('ai-practice.reply', $payment->persona_slug), ['message' => 'Habari?'])
+            ->assertForbidden();
+    }
+
+    private function pendingAiPayment(User $account): AiPersonaUnlockPayment
+    {
+        return AiPersonaUnlockPayment::create([
+            'learner_id' => $account->id,
+            'persona_slug' => 'sophie-martin',
+            'entitlement_key' => $account->id.':sophie-martin',
+            'paystack_reference' => 'ai-test-'.uniqid(),
+            'amount_kobo' => 10000,
+            'status' => 'pending',
+        ]);
+    }
+
+    private function pendingGlobalActivation(User $account): AiPersonaUnlockPayment
+    {
+        return AiPersonaUnlockPayment::create([
+            'learner_id' => $account->id,
+            'persona_slug' => 'all-ai-chats',
+            'entitlement_key' => $account->id.':all-ai-chats',
+            'paystack_reference' => 'activation-test-'.uniqid(),
+            'amount_kobo' => 10000,
+            'status' => 'pending',
+        ]);
+    }
+
+    private function successfulAiPaystackData(AiPersonaUnlockPayment $payment): array
+    {
+        return [
+            'id' => 654321,
+            'reference' => $payment->paystack_reference,
+            'amount' => 10000,
+            'currency' => 'KES',
+            'status' => 'success',
+            'metadata' => [
+                'payment_type' => 'ai_persona_unlock',
+                'ai_persona_payment_id' => $payment->id,
+                'learner_id' => $payment->learner_id,
+                'persona_slug' => $payment->persona_slug,
+            ],
+        ];
+    }
+
+    private function successfulActivationData(AiPersonaUnlockPayment $payment): array
+    {
+        return [
+            'id' => 765432,
+            'reference' => $payment->paystack_reference,
+            'amount' => 10000,
+            'currency' => 'KES',
+            'status' => 'success',
+            'metadata' => [
+                'payment_type' => 'ai_chat_activation',
+                'ai_chat_activation_id' => $payment->id,
+                'learner_id' => $payment->learner_id,
+                'persona_slug' => 'all-ai-chats',
+            ],
+        ];
+    }
+
+    private function createUser(string $role): User
+    {
+        return User::create([
+            'name' => ucfirst($role).' Test',
+            'email' => $role.'-'.uniqid().'@example.test',
+            'password' => 'password',
+            'role' => $role,
+        ]);
+    }
+}
