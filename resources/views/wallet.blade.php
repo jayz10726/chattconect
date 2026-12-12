@@ -11,7 +11,7 @@
     ];
 @endphp
 <h1 class="mb-2 text-3xl font-extrabold tracking-tight text-white">Payment history</h1>
-<p class="mb-5 text-sm leading-6 text-slate-400">A one-time KSh account activation unlocks all AI chat partners after Paystack confirms payment.</p>
+<p class="mb-5 text-sm leading-6 text-slate-400">A one-time KSh account activation unlocks all chat partners after Paystack confirms payment.</p>
 <div class="overflow-x-auto rounded-2xl border border-slate-800 bg-[#0b1120] p-2">
     <table class="w-full text-sm text-slate-300">
         @forelse($transactions as $transaction)
@@ -24,7 +24,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td class="p-2 text-slate-500">No payments yet. Browse AI chats to unlock a character.</td></tr>
+            <tr><td class="p-2 text-slate-500">No payments yet. Browse chats to unlock a character.</td></tr>
         @endforelse
     </table>
 </div>

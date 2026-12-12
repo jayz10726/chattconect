@@ -6,12 +6,12 @@
         <div class="min-w-0 flex-1">
             @if($aiChatsActivated)
                 <p class="text-sm font-bold text-emerald-300">AI chats unlocked</p>
-                <p class="mt-1 text-sm leading-6 text-slate-300">Your account is activated. All AI chat partners are ready whenever you are.</p>
+                <p class="mt-1 text-sm leading-6 text-slate-300">Your account is activated. All chat partners are ready whenever you are.</p>
             @else
                 <p class="text-sm font-bold text-amber-300">Chats locked — activate to start chatting</p>
-                <p class="mt-1 text-sm leading-6 text-slate-300">{{ $aiPersonas->count() }} AI practice partners are waiting. Pay once to unlock all chats.</p>
+                <p class="mt-1 text-sm leading-6 text-slate-300">{{ $aiPersonas->count() }} practice partners are waiting. Pay once to unlock all chats.</p>
                 <p class="mt-3 text-3xl font-black text-white">KSh {{ number_format($amountKobo / 100, 2) }}</p>
-                <p class="mt-1 text-xs text-slate-400">One-time account activation · all AI chats unlock forever</p>
+                <p class="mt-1 text-xs text-slate-400">One-time account activation · all chats unlock forever</p>
                 @if($paystackConfigured)
                     <form method="POST" action="{{ route('paystack.ai-practice.activate') }}" class="mt-4">
                         @csrf
@@ -35,12 +35,12 @@
         <p class="text-sm font-semibold text-cyan-300">Your conversations</p>
         <h1 class="mt-1 text-3xl font-extrabold tracking-tight text-white">Chat sessions</h1>
     </div>
-    <span class="rounded-full border border-blue-400/20 bg-blue-400/10 px-3 py-1 text-xs font-bold text-blue-200">{{ $aiPersonas->count() }} AI chats</span>
+    <span class="rounded-full border border-blue-400/20 bg-blue-400/10 px-3 py-1 text-xs font-bold text-blue-200">{{ $aiPersonas->count() }} chats</span>
 </div>
 <section id="ai-practice" class="mb-8">
     <div class="mb-3">
         <h2 class="text-xl font-bold text-white">Available chat to earn partners 🔒</h2>
-        <p class="mt-1 text-sm leading-6 text-slate-400">Tap a character to open the chat. Activate once to unlock every AI conversation.</p>
+        <p class="mt-1 text-sm leading-6 text-slate-400">Tap a character to open the chat. Activate once to unlock every conversation to start earning.</p>
     </div>
     <div>
         @foreach($aiPersonas as $persona)

@@ -129,10 +129,14 @@ class ChatUnlockTest extends TestCase
 
     public function test_ai_partner_uses_the_attached_conversational_learning_instructions(): void
     {
-        config(['services.openai.key' => 'test-openai-key']);
+        config(['services.gemini.key' => 'test-gemini-key']);
         Http::fake([
-            'api.openai.com/v1/chat/completions' => Http::response([
-                'choices' => [['message' => ['content' => 'Habari! What does that phrase mean?']]],
+            '*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [['text' => 'Habari! What does that phrase mean?']],
+                    ],
+                ]],
             ]),
         ]);
 
@@ -146,13 +150,13 @@ class ChatUnlockTest extends TestCase
             ->assertJsonPath('reply', 'Habari! What does that phrase mean?');
 
         Http::assertSent(function (Request $request): bool {
-            $instructions = $request->data()['messages'][0]['content'] ?? '';
+            $instructions = $request->data()['systemInstruction']['parts'][0]['text'] ?? '';
 
-            return $request->url() === 'https://api.openai.com/v1/chat/completions'
-                && str_contains($instructions, 'You are Sophie Martin')
-                && str_contains($instructions, 'Be honest that you are an AI, not a human.')
-                && str_contains($instructions, 'Do not turn every exchange into a lesson')
-                && str_contains($instructions, 'Ask at most one natural follow-up question at a time.');
+            return $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent'
+                && str_contains($instructions, 'You are roleplaying as Sophie Martin')
+                && str_contains($instructions, 'You are a fictional AI-powered language-learning character.')
+                && str_contains($instructions, 'Do not make every message about learning Kiswahili.')
+                && str_contains($instructions, 'Do not ask a question after every response.');
         });
     }
 
@@ -193,6 +197,49 @@ class ChatUnlockTest extends TestCase
         );
     }
 
+    public function test_activation_retries_with_a_new_reference_after_paystack_marks_old_checkout_abandoned(): void
+    {
+        config(['services.paystack.secret_key' => 'sk_test_example']);
+        $account = $this->createUser('user');
+        $stalePayment = $this->pendingGlobalActivation($account);
+        $stalePayment->update(['checkout_url' => 'https://checkout.paystack.com/stale']);
+
+        Http::fake([
+            'api.paystack.co/transaction/verify/*' => Http::response([
+                'status' => true,
+                'data' => [
+                    ...$this->successfulActivationData($stalePayment),
+                    'status' => 'abandoned',
+                ],
+            ]),
+            'api.paystack.co/transaction/initialize' => function (Request $request) {
+                return Http::response([
+                    'status' => true,
+                    'data' => [
+                        'authorization_url' => 'https://checkout.paystack.com/retry',
+                        'reference' => $request->data()['reference'],
+                    ],
+                ]);
+            },
+        ]);
+
+        $this->actingAs($account)
+            ->post(route('paystack.ai-practice.activate'))
+            ->assertRedirect('https://checkout.paystack.com/retry');
+
+        $this->assertSame('failed', $stalePayment->fresh()->status);
+        $this->assertDatabaseHas('ai_persona_unlock_payments', [
+            'learner_id' => $account->id,
+            'persona_slug' => 'all-ai-chats',
+            'status' => 'pending',
+            'checkout_url' => 'https://checkout.paystack.com/retry',
+        ]);
+        $this->assertSame(2, AiPersonaUnlockPayment::where('learner_id', $account->id)->count());
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://api.paystack.co/transaction/initialize'
+            && $request->data()['reference'] !== $stalePayment->paystack_reference
+        );
+    }
+
     public function test_verified_activation_unlocks_all_ai_chats_with_one_payment(): void
     {
         config(['services.paystack.secret_key' => 'sk_test_example']);
@@ -228,7 +275,7 @@ class ChatUnlockTest extends TestCase
 
         $this->get(route('ai-practice.show', 'sophie-martin'))
             ->assertOk()
-            ->assertSee('AI practice character')
+            ->assertSee('Sophie Martin')
             ->assertDontSee('Activate Account');
     }
 

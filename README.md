@@ -25,7 +25,7 @@ New accounts and successful logins open directly to **Chat Sessions**, where all
 ## AI chat unlocks
 
 - The default activation fee is KSh 100 (`CHAT_UNLOCK_AMOUNT_KOBO=10000`).
-- One verified activation unlocks all AI personas for that account and does not expire.
+- One verified activation unlocks all personas for that account and does not expire.
 - Checkout and payment verification use Paystack in KSh. A browser redirect alone never unlocks a chat.
 - Activation payments go to the platform; they are not credited to another account.
 - If Paystack is not configured, checkout is disabled and the page explains that configuration is required.

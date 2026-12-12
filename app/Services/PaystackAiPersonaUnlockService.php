@@ -55,6 +55,15 @@ class PaystackAiPersonaUnlockService
         }
 
         if ($payment->checkout_url) {
+            $paid = $this->settle($payment, $gateway->verify($payment->paystack_reference));
+            if ($paid) {
+                return null;
+            }
+
+            if ($payment->fresh()->status === 'failed') {
+                return $this->start($learner, $personaSlug, $gateway);
+            }
+
             return $payment->checkout_url;
         }
 
@@ -116,7 +125,7 @@ class PaystackAiPersonaUnlockService
             || (int) ($metadata['learner_id'] ?? 0) !== $payment->learner_id
             || ($metadata['persona_slug'] ?? null) !== $payment->persona_slug
         ) {
-            throw new UnexpectedValueException('Paystack payment details do not match this AI persona unlock.');
+            throw new UnexpectedValueException('Paystack payment details do not match this persona unlock.');
         }
 
         if (($data['status'] ?? null) !== 'success') {
