@@ -16,7 +16,7 @@ class NavigationTest extends TestCase
         $response = $this->get(route('home'))->assertOk();
         $content = $response->getContent();
 
-        $this->assertStringContainsString('<title>ChatEarn | Speak Kiswahili with confidence</title>', $content);
+        $this->assertStringContainsString('<title>chattconect | Speak Kiswahili with confidence</title>', $content);
         $this->assertStringContainsString('name="description"', $content);
         $this->assertStringContainsString('Kenya is calling.', $content);
         $this->assertStringContainsString('A sample practice moment', $content);
@@ -25,7 +25,7 @@ class NavigationTest extends TestCase
         $this->assertStringContainsString('href="'.route('login').'"', $content);
     }
 
-    public function test_authenticated_sidebar_only_shows_chat_sessions(): void
+    public function test_authenticated_sidebar_has_mobile_dropdown_and_transparent_payout_status(): void
     {
         $user = $this->createUser();
 
@@ -41,19 +41,19 @@ class NavigationTest extends TestCase
         $this->assertStringNotContainsString('Laravel', $response->getContent());
         $this->assertNotSame('', $sidebar);
         $this->assertStringContainsString('Chat Sessions', $sidebar);
+        $this->assertStringContainsString('data-sidebar-toggle', $sidebar);
+        $this->assertStringContainsString('id="sidebar-navigation"', $sidebar);
         $this->assertStringContainsString('href="'.route('inbox').'"', $sidebar);
         $this->assertStringContainsString('href="'.route('profile').'"', $sidebar);
-        $this->assertSame(3, preg_match_all('/<a\b/', $sidebar));
+        $this->assertSame(5, preg_match_all('/<a\b/', $sidebar));
+        $this->assertStringContainsString('href="'.route('withdrawals.index').'"', $sidebar);
 
         foreach ([
             'Profile',
             'My Earnings',
-            'KSh 2 per completed chat with a real user',
-            'Simulated chats earn nothing',
             'Refer &amp; Earn',
-            'Withdraw',
-            'account activation and KSh 1,000 balance',
-            'Payout method is not configured',
+            'Withdraw now',
+            'Sign Out',
         ] as $availableItem) {
             $this->assertStringContainsString($availableItem, $sidebar);
         }
@@ -69,11 +69,9 @@ class NavigationTest extends TestCase
             'Account Details',
             'My Profile',
             'Change Password',
-            'Sign Out',
             'My Store',
             'Welcome Bonus',
             'Deposit Funds',
-            'Withdrawals',
             'Site Products',
             'Casino Gaming',
             'Spins',

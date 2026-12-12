@@ -5,6 +5,9 @@
         'ai_chat_activation_purchase' => 'AI chat account activation',
         'ai_persona_unlock_purchase' => 'Legacy AI chat unlock',
         'topup' => 'Legacy wallet top-up',
+        'earnings_credit' => 'Earnings credit',
+        'withdrawal' => 'Withdrawal request',
+        'withdrawal_refund' => 'Rejected withdrawal refund',
     ];
 @endphp
 <h1 class="mb-2 text-3xl font-extrabold tracking-tight text-white">Payment history</h1>

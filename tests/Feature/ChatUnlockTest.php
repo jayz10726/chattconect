@@ -106,6 +106,56 @@ class ChatUnlockTest extends TestCase
             ->assertOk();
     }
 
+    public function test_local_environment_does_not_unlock_personas_without_payment(): void
+    {
+        $this->app->detectEnvironment(static fn () => 'local');
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $account = $this->createUser('user');
+
+        $this->actingAs($account)
+            ->get(route('inbox'))
+            ->assertOk()
+            ->assertSee('Chats locked')
+            ->assertDontSee('AI chats unlocked');
+
+        $this->postJson(route('ai-practice.reply', 'sophie-martin'), ['message' => 'Habari?'])
+            ->assertForbidden();
+        $this->postJson(route('ai-practice.reply', 'leo-fischer'), ['message' => 'Jambo?'])
+            ->assertForbidden();
+
+        $this->assertSame(0, AiPersonaUnlockPayment::count());
+        $this->assertSame(0, AiPracticeMessage::count());
+    }
+
+    public function test_ai_partner_uses_the_attached_conversational_learning_instructions(): void
+    {
+        config(['services.openai.key' => 'test-openai-key']);
+        Http::fake([
+            'api.openai.com/v1/chat/completions' => Http::response([
+                'choices' => [['message' => ['content' => 'Habari! What does that phrase mean?']]],
+            ]),
+        ]);
+
+        $account = $this->createUser('user');
+        $payment = $this->pendingAiPayment($account);
+        $payment->update(['status' => 'paid', 'paid_at' => now()]);
+
+        $this->actingAs($account)
+            ->postJson(route('ai-practice.reply', 'sophie-martin'), ['message' => 'Niaje?'])
+            ->assertOk()
+            ->assertJsonPath('reply', 'Habari! What does that phrase mean?');
+
+        Http::assertSent(function (Request $request): bool {
+            $instructions = $request->data()['messages'][0]['content'] ?? '';
+
+            return $request->url() === 'https://api.openai.com/v1/chat/completions'
+                && str_contains($instructions, 'You are Sophie Martin')
+                && str_contains($instructions, 'Be honest that you are an AI, not a human.')
+                && str_contains($instructions, 'Do not turn every exchange into a lesson')
+                && str_contains($instructions, 'Ask at most one natural follow-up question at a time.');
+        });
+    }
+
     public function test_activation_checkout_uses_configured_ksh_amount_and_all_chat_entitlement(): void
     {
         config(['services.paystack.secret_key' => 'sk_test_example']);
@@ -158,7 +208,7 @@ class ChatUnlockTest extends TestCase
         $this->actingAs($account)
             ->get(route('paystack.ai-practice.callback', ['reference' => $payment->paystack_reference]))
             ->assertRedirect(route('inbox'))
-            ->assertSessionHas('ok', 'Account activated. All AI chats are now unlocked.');
+            ->assertSessionHas('ok', 'Account activated. All your Kiswahili practice partners are now unlocked.');
 
         $this->assertSame('paid', $payment->fresh()->status);
         $this->assertSame(1, Transaction::where('type', 'ai_chat_activation_purchase')->count());

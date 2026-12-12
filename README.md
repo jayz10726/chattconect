@@ -30,6 +30,13 @@ New accounts and successful logins open directly to **Chat Sessions**, where all
 - Activation payments go to the platform; they are not credited to another account.
 - If Paystack is not configured, checkout is disabled and the page explains that configuration is required.
 
+## Manual M-Pesa withdrawals
+
+- Users can request a withdrawal from available earnings of at least KSh 4,000. The amount is reserved while the request is pending.
+- Administrators can add approved earnings credits and review requests at `/admin/withdrawals`. Each credit requires an audit reason.
+- M-Pesa payments are sent manually outside the app. Mark a request paid only after sending the payment; rejecting it restores the user's earnings.
+- AI chat activation purchases are platform revenue and are never credited as user earnings.
+
 ### Configure Paystack
 
 1. Create or rotate a Paystack API secret in the Paystack dashboard, then set `PAYSTACK_SECRET_KEY` in the server's private `.env` file or hosting-provider secret settings. Never commit or share the secret key. Use a test secret for testing and a live secret only on production.
@@ -51,7 +58,7 @@ Pages are in `resources/views`; styles use Tailwind. Run `npm install` once, the
 
 Configure production database backups and the Paystack `charge.success` webhook at `https://YOUR-DOMAIN/paystack/webhook`. The live Paystack secret previously shared in chat must be revoked and replaced before use; enter the replacement directly into the hosting provider's secret settings, not this repository.
 
-Email verification, password reset, moderation, blocking/reporting, terms of service, and KSh payout processing are not included.
+Email verification, password reset, moderation, blocking/reporting, terms of service, and automated payout processing are not included. M-Pesa withdrawals require an administrator to send each payment manually.
 
 ## Where things are
 

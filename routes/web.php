@@ -5,8 +5,10 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PaystackWebhookController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\TutorController;
 use App\Http\Controllers\WalletController;
+use App\Http\Controllers\WithdrawalController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -39,4 +41,16 @@ Route::middleware('auth')->group(function () {
     Route::post('/tutor/message', [TutorController::class, 'reply'])->name('tutor.reply')->middleware('throttle:30,1');
 
     Route::get('/wallet', [WalletController::class, 'show'])->name('wallet');
+    Route::get('/withdrawals', [WithdrawalController::class, 'index'])->name('withdrawals.index');
+    Route::post('/withdrawals', [WithdrawalController::class, 'store'])
+        ->name('withdrawals.store')->middleware('throttle:5,1');
+
+    Route::get('/super-admin', [SuperAdminController::class, 'index'])->name('super-admin.dashboard');
+    Route::get('/admin/withdrawals', [WithdrawalController::class, 'adminIndex'])->name('admin.withdrawals.index');
+    Route::post('/admin/withdrawals/credit', [WithdrawalController::class, 'creditEarnings'])
+        ->name('admin.withdrawals.credit')->middleware('throttle:10,1');
+    Route::post('/admin/withdrawals/{withdrawal}/paid', [WithdrawalController::class, 'markPaid'])
+        ->name('admin.withdrawals.paid');
+    Route::post('/admin/withdrawals/{withdrawal}/reject', [WithdrawalController::class, 'reject'])
+        ->name('admin.withdrawals.reject');
 });

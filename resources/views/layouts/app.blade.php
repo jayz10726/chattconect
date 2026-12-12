@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#070b16">
-    <meta name="description" content="Practise useful Kiswahili for your Kenya journey with a friendly AI tutor and fictional chat partners. Learn at your own pace with ChatEarn.">
+    <meta name="description" content="Practise useful Kiswahili for your Kenya journey with a friendly AI tutor and fictional chat partners. Learn at your own pace with chattconect.">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="ChatEarn | Speak Kiswahili with confidence">
+    <meta property="og:title" content="chattconect | Speak Kiswahili with confidence">
     <meta property="og:description" content="Practise useful Kiswahili for your Kenya journey with a friendly AI tutor and fictional chat partners.">
     <link rel="icon" type="image/svg+xml" href="{{ asset('chatearn-logo.svg') }}">
-    <title>@yield('title', 'ChatEarn | Kiswahili chat practice')</title>
+    <title>@yield('title', 'chattconect | Kiswahili chat practice')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-[#070b16] text-slate-100 antialiased">
@@ -19,7 +19,7 @@
         <div class="mx-auto flex max-w-6xl items-center gap-2 px-3 py-3 sm:gap-4 sm:px-4">
             <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2 text-lg font-black tracking-tight text-white sm:text-xl">
                 <img src="{{ asset('chatearn-logo.svg') }}" alt="" aria-hidden="true" class="h-8 w-8 sm:h-9 sm:w-9">
-                ChatEarn
+                chattconect
             </a>
             <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3" aria-label="Account navigation">
                 <a href="{{ route('home') }}" class="hidden rounded-lg px-3 py-2 text-sm font-medium transition hover:bg-white/5 hover:text-white sm:inline-flex">Explore</a>
@@ -43,80 +43,106 @@
 @endguest
 
 @auth
-    <div class="mx-auto grid min-h-screen max-w-[1500px] gap-4 px-3 py-4 sm:px-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-6 lg:px-6 lg:py-6">
-        <aside class="flex flex-col rounded-2xl border border-slate-800 bg-gradient-to-b from-[#0d1526] to-[#090e19] p-4 shadow-xl shadow-black/10 lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)] lg:overflow-y-auto">
-            <a href="{{ route('home') }}" class="mb-5 flex items-center gap-3 border-b border-slate-800/80 px-1 pb-5">
-                <img src="{{ asset('chatearn-logo.svg') }}" alt="" aria-hidden="true" class="h-10 w-10 shrink-0">
-                <span>
-                    <span class="block text-lg font-black tracking-tight text-white">ChatEarn</span>
-                    <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Your space</span>
-                </span>
-            </a>
-
-            <nav aria-label="Main navigation" class="space-y-2">
-                <a href="{{ route('inbox') }}" @class([
-                    'group flex items-center gap-3 rounded-2xl border p-3 transition',
-                    'border-cyan-300/25 bg-gradient-to-br from-cyan-400/15 via-blue-500/10 to-indigo-500/10 shadow-lg shadow-cyan-950/20' => request()->routeIs('inbox', 'ai-practice.*'),
-                    'border-slate-800 bg-slate-900/40 hover:border-slate-700 hover:bg-slate-800/60' => ! request()->routeIs('inbox', 'ai-practice.*'),
-                ])>
-                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-300/10 text-lg text-cyan-200 ring-1 ring-cyan-200/10">💬</span>
-                    <span class="min-w-0 flex-1">
-                        <span class="block text-sm font-bold text-white">Chat Sessions</span>
-                        <span class="mt-0.5 block text-[11px] text-slate-400">Your conversations</span>
-                    </span>
-                    <span class="text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-cyan-200" aria-hidden="true">→</span>
+    <div id="app-shell" class="mx-auto grid min-h-screen max-w-[1500px] gap-0 px-0 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-5 lg:px-5 lg:py-5">
+        <button type="button" class="fixed inset-0 z-40 hidden bg-black/60 backdrop-blur-sm lg:hidden" aria-label="Close menu" data-sidebar-overlay></button>
+        <aside id="sidebar-panel" class="fixed inset-y-0 left-0 z-50 flex w-[250px] -translate-x-full flex-col overflow-hidden border-r border-[#1b2a44] bg-[#111d35] shadow-2xl shadow-black/30 transition-transform duration-200 lg:sticky lg:top-5 lg:z-auto lg:h-[calc(100vh-2.5rem)] lg:translate-x-0 lg:border lg:border-[#1b2a44] lg:rounded-[14px]">
+            <div class="flex h-[66px] items-center border-b border-[#1b2a44] px-4">
+                <button type="button" class="mr-2 grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.05] hover:text-white" aria-controls="sidebar-navigation" aria-expanded="false" data-sidebar-toggle aria-label="Toggle menu">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+                <a href="{{ route('home') }}" class="flex items-center gap-2.5">
+                    <img src="{{ asset('chatearn-logo.svg') }}" alt="" aria-hidden="true" class="h-8 w-8 shrink-0">
+                    <span class="text-[15px] font-bold text-[#e8edf7]">chattconect</span>
                 </a>
+            </div>
 
-                <p class="px-2 pb-0.5 pt-4 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Account</p>
-                <div @class([
-                    'rounded-2xl border p-1 transition',
-                    'border-amber-300/25 bg-amber-400/10' => request()->routeIs('profile*'),
-                    'border-slate-800 bg-slate-900/40 hover:border-slate-700 hover:bg-slate-800/60' => ! request()->routeIs('profile*'),
+            <div class="mx-2.5 mt-2.5 rounded-xl border border-amber-300/20 bg-[#111d35] px-3 py-2.5">
+                <div class="text-[10px] font-semibold uppercase tracking-[0.07em] text-amber-300">🔒 Locked</div>
+                <div class="mt-0.5 font-bold text-[#ffe17a]" style="font-size:20px">KSH 0.00</div>
+                <div class="mt-0.5 text-[11px] text-slate-400">Earnings available</div>
+            </div>
+
+            <nav id="sidebar-navigation" aria-label="Main navigation" class="flex-1 overflow-y-auto px-2.5 pb-3">
+                <p class="px-3 pb-1 pt-2 text-[10px] uppercase tracking-[0.08em] text-[#4d6a99]">Menu</p>
+                <a href="{{ route('inbox') }}" @class([
+                    'mb-0.5 flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-[14px] transition',
+                    'border border-blue-400/25 bg-blue-400/[0.12] text-[#6399ff]' => request()->routeIs('inbox', 'ai-practice.*'),
+                    'text-[#8fa3c8] hover:bg-[#0f1f3d] hover:text-[#e8edf7]' => ! request()->routeIs('inbox', 'ai-practice.*'),
                 ])>
-                    <a href="{{ route('profile') }}" @class([
-                        'flex items-center gap-3 rounded-xl p-2.5',
-                        'text-amber-100' => request()->routeIs('profile*'),
-                        'text-slate-300' => ! request()->routeIs('profile*'),
-                    ])>
-                        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-300/10 text-lg">👤</span>
-                        <span>
-                            <span class="block text-sm font-bold">Profile</span>
-                            <span class="mt-0.5 block text-[11px] text-slate-500">Your account details</span>
-                        </span>
-                    </a>
+                    <span class="w-5 text-center">💬</span>
+                    <span class="flex-1 font-medium">Chat Sessions</span>
+                    <span class="rounded-full bg-blue-500 px-1.5 text-[9px] font-bold text-white">12</span>
+                </a>
+                <a href="{{ route('withdrawals.index') }}" @class([
+                    'mb-0.5 flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-[14px] transition',
+                    'border border-blue-400/25 bg-blue-400/[0.12] text-[#6399ff]' => request()->routeIs('withdrawals.index'),
+                    'text-[#8fa3c8] hover:bg-[#0f1f3d] hover:text-[#e8edf7]' => ! request()->routeIs('withdrawals.index'),
+                ])>
+                    <span class="w-5 text-center">💰</span><span class="font-medium">My Earnings</span>
+                </a>
+                <a href="{{ route('profile') }}" @class([
+                    'mb-0.5 flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-[14px] transition',
+                    'border border-blue-400/25 bg-blue-400/[0.12] text-[#6399ff]' => request()->routeIs('profile*'),
+                    'text-[#8fa3c8] hover:bg-[#0f1f3d] hover:text-[#e8edf7]' => ! request()->routeIs('profile*'),
+                ])>
+                    <span class="w-5 text-center">👤</span><span class="font-medium">Profile</span>
+                </a>
+                <div class="mb-0.5 flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-[14px] text-[#8fa3c8]">
+                    <span class="w-5 text-center">🎁</span><span class="font-medium">Refer &amp; Earn</span>
                 </div>
+                <button type="button" class="mb-0.5 flex h-11 w-full items-center gap-2.5 rounded-[10px] px-3 text-[14px] text-[#8fa3c8] transition hover:bg-[#0f1f3d] hover:text-[#e8edf7]" aria-expanded="false" aria-controls="withdrawals-dropdown" data-withdrawals-toggle>
+                    <span class="w-5 text-center">💸</span>
+                    <span class="flex-1 text-left font-medium">Withdrawals</span>
+                    <svg class="h-4 w-4 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/>
+                    </svg>
+                </button>
+                <div id="withdrawals-dropdown" class="grid grid-rows-[0fr] transition-[grid-template-rows] duration-200">
+                    <div class="overflow-hidden">
+                        <a href="{{ route('withdrawals.index') }}" class="flex h-10 items-center pl-[44px] pr-3 text-[13px] text-[#aab2c5] transition hover:text-white">Withdraw now</a>
+                        <div class="flex h-10 items-center pl-[44px] pr-3 text-[13px] text-[#aab2c5]">Withdrawal history</div>
+                    </div>
+                </div>
+                @if(auth()->user()->is_admin)
+                    <p class="px-3 pb-1 pt-4 text-[10px] uppercase tracking-[0.08em] text-[#4d6a99]">Account</p>
+                    <a href="{{ route('admin.withdrawals.index') }}" class="flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-[14px] text-[#8fa3c8] transition hover:bg-[#0f1f3d] hover:text-[#e8edf7]">Withdrawal review</a>
+                    <a href="{{ route('super-admin.dashboard') }}" class="flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-[14px] text-[#8fa3c8] transition hover:bg-[#0f1f3d] hover:text-[#e8edf7]">Super admin</a>
+                @endif
 
-                <p class="px-2 pb-0.5 pt-4 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Earn &amp; withdraw</p>
-                <div class="rounded-2xl border border-emerald-300/15 bg-gradient-to-br from-emerald-400/[0.08] to-slate-900/70 p-3">
-                    <div class="flex items-center gap-2.5">
-                        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-300/10 text-lg">💰</span>
-                        <span class="min-w-0 flex-1 text-sm font-bold text-slate-200">My Earnings</span>
-                        <span class="rounded-full border border-slate-700 bg-slate-950/50 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-400">Soon</span>
-                    </div>
-                    <p class="mt-2 text-[11px] leading-5 text-slate-400">Planned: KSh 2 per completed chat with a real user.</p>
-                    <p class="mt-1 text-[10px] leading-4 text-amber-200/80">Not active. Simulated chats earn nothing.</p>
-                </div>
-                <div class="rounded-2xl border border-fuchsia-300/15 bg-gradient-to-br from-fuchsia-400/[0.08] to-slate-900/70 p-3">
-                    <div class="flex items-center gap-2.5">
-                        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-fuchsia-300/10 text-lg">🎁</span>
-                        <span class="min-w-0 flex-1 text-sm font-bold text-slate-200">Refer &amp; Earn</span>
-                        <span class="rounded-full border border-slate-700 bg-slate-950/50 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-400">Soon</span>
-                    </div>
-                    <p class="mt-2 text-[11px] leading-5 text-slate-400">Referral rewards are not active.</p>
-                </div>
-                <div class="rounded-2xl border border-blue-300/15 bg-gradient-to-br from-blue-400/[0.08] to-slate-900/70 p-3">
-                    <div class="flex items-center gap-2.5">
-                        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-300/10 text-lg">💸</span>
-                        <span class="min-w-0 flex-1 text-sm font-bold text-slate-200">Withdraw</span>
-                        <span class="rounded-full border border-slate-700 bg-slate-950/50 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-400">Soon</span>
-                    </div>
-                    <p class="mt-2 text-[11px] leading-5 text-slate-400">Requires account activation and KSh 1,000 balance.</p>
-                    <p class="mt-1 text-[10px] leading-4 text-slate-500">Payout method is not configured.</p>
-                </div>
+                <p class="px-3 pb-1 pt-4 text-[10px] uppercase tracking-[0.08em] text-[#4d6a99]">Account</p>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="flex h-11 w-full items-center gap-2.5 rounded-[10px] px-3 text-[14px] text-[#8fa3c8] transition hover:bg-[#0f1f3d] hover:text-[#e8edf7]">
+                        <span class="w-5 text-center">🚪</span><span class="font-medium">Sign Out</span>
+                    </button>
+                </form>
             </nav>
+
+            <div class="flex items-center gap-2.5 border-t border-[#1b2a44] px-3.5 py-3">
+                <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#3b7fff] to-[#7b5ea7] text-xs font-bold text-white">
+                    {{ mb_strtoupper(mb_substr(auth()->user()->name ?? 'U', 0, 2)) }}
+                </span>
+                <div class="min-w-0">
+                    <p class="truncate text-[13px] font-medium text-slate-200">{{ auth()->user()->name }}</p>
+                    <p class="text-[11px] text-emerald-400">● Active</p>
+                </div>
+            </div>
         </aside>
 
-        <main class="min-w-0 pb-8 pt-1">
+        <main class="min-w-0 px-3 pb-20 pt-0 sm:px-4 lg:px-0 lg:pb-8 lg:pt-1">
+            <div class="mb-3 flex h-[58px] items-center justify-between border-b border-slate-800/80 px-4 lg:hidden">
+                <div class="flex items-center gap-2">
+                    <button type="button" class="grid h-9 w-9 place-items-center rounded-lg text-slate-400" aria-controls="sidebar-navigation" aria-expanded="false" data-mobile-sidebar-toggle aria-label="Open menu">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                    </button>
+                    <img src="{{ asset('chatearn-logo.svg') }}" alt="" aria-hidden="true" class="h-7 w-7">
+                    <span class="text-sm font-bold text-white">chattconect</span>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs font-bold text-amber-300">KSH 0.00</p>
+                    <p class="text-[10px] text-slate-500">🔒 Locked</p>
+                </div>
+            </div>
             @if(session('ok'))
                 <div class="mb-4 rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3 text-emerald-200">{{ session('ok') }}</div>
             @endif
@@ -128,6 +154,23 @@
             @yield('content')
         </main>
     </div>
+    <nav class="fixed inset-x-0 bottom-0 z-30 grid h-[58px] grid-cols-5 border-t border-slate-800 bg-[#111d35] px-1 pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Mobile navigation">
+        <a href="{{ route('inbox') }}" @class(['flex flex-col items-center justify-center gap-1 text-[10px]', 'text-[#6399ff]' => request()->routeIs('inbox', 'ai-practice.*'), 'text-slate-500' => ! request()->routeIs('inbox', 'ai-practice.*')])>
+            <span class="text-lg">💬</span><span>Chats</span>
+        </a>
+        <a href="{{ route('withdrawals.index') }}" @class(['flex flex-col items-center justify-center gap-1 text-[10px]', 'text-[#6399ff]' => request()->routeIs('withdrawals.index'), 'text-slate-500' => ! request()->routeIs('withdrawals.index')])>
+            <span class="text-lg">💰</span><span>Earnings</span>
+        </a>
+        <a href="{{ route('profile') }}" @class(['flex flex-col items-center justify-center gap-1 text-[10px]', 'text-[#6399ff]' => request()->routeIs('profile*'), 'text-slate-500' => ! request()->routeIs('profile*')])>
+            <span class="text-lg">👤</span><span>Profile</span>
+        </a>
+        <a href="{{ route('withdrawals.index') }}" class="flex flex-col items-center justify-center gap-1 text-[10px] text-slate-500">
+            <span class="text-lg">🎁</span><span>Refer</span>
+        </a>
+        <a href="{{ route('withdrawals.index') }}" class="flex flex-col items-center justify-center gap-1 text-[10px] text-slate-500">
+            <span class="text-lg">💸</span><span>Withdraw</span>
+        </a>
+    </nav>
 @endauth
 @stack('scripts')
 </body>
