@@ -39,7 +39,7 @@
 </div>
 <section id="ai-practice" class="mb-8">
     <div class="mb-3">
-        <h2 class="text-xl font-bold text-white">Available AI chat partners 🔒</h2>
+        <h2 class="text-xl font-bold text-white">Available chat to earn partners 🔒</h2>
         <p class="mt-1 text-sm leading-6 text-slate-400">Tap a character to open the chat. Activate once to unlock every AI conversation.</p>
     </div>
     <div>

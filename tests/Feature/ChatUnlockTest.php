@@ -35,7 +35,7 @@ class ChatUnlockTest extends TestCase
         $this->get(route('inbox'))
             ->assertOk()
             ->assertSee('Chat sessions')
-            ->assertSee('Available AI chat partners')
+            ->assertSee('Available chat to earn partners')
             ->assertSee('Chats locked — activate to start chatting')
             ->assertSee('Activate Account — KSh 100.00')
             ->assertSee('Unlock to Chat')
