@@ -45,13 +45,19 @@ class NavigationTest extends TestCase
         $this->assertStringContainsString('id="sidebar-navigation"', $sidebar);
         $this->assertStringContainsString('href="'.route('inbox').'"', $sidebar);
         $this->assertStringContainsString('href="'.route('profile').'"', $sidebar);
-        $this->assertSame(5, preg_match_all('/<a\b/', $sidebar));
+        $this->assertSame(8, preg_match_all('/<a\b/', $sidebar));
         $this->assertStringContainsString('href="'.route('withdrawals.index').'"', $sidebar);
+        $this->assertStringContainsString('href="'.route('site-products').'"', $sidebar);
+        $this->assertStringContainsString('href="'.route('surveys').'"', $sidebar);
+        $this->assertStringContainsString('href="'.route('ai-training').'"', $sidebar);
 
         foreach ([
             'Profile',
             'My Earnings',
             'Refer &amp; Earn',
+            'Site Products',
+            'Surveys',
+            'AI Training',
             'Withdraw now',
             'Sign Out',
         ] as $availableItem) {
@@ -65,14 +71,12 @@ class NavigationTest extends TestCase
             'Dashboard',
             'Finances',
             'Foreigners Chat',
-            'AI Training',
             'Account Details',
             'My Profile',
             'Change Password',
             'My Store',
             'Welcome Bonus',
             'Deposit Funds',
-            'Site Products',
             'Casino Gaming',
             'Spins',
             'Pay for User',
@@ -81,7 +85,6 @@ class NavigationTest extends TestCase
             'Whatsapp Help',
             'Forex Classes',
             'Make Reviews',
-            'Surveys',
             'Hotel Ratings',
             'Y99 Gaming',
         ] as $unavailableLabel) {
@@ -89,13 +92,24 @@ class NavigationTest extends TestCase
         }
     }
 
-    public function test_unimplemented_portal_pages_are_not_accessible(): void
+    public function test_placeholder_sections_are_accessible_but_unimplemented_portal_routes_remain_unavailable(): void
     {
         $user = $this->createUser();
 
         $this->actingAs($user)
             ->get('/portal/deposit-funds')
             ->assertNotFound();
+
+        foreach ([
+            ['site-products', 'Site Products'],
+            ['surveys', 'Surveys'],
+            ['ai-training', 'AI Training'],
+        ] as [$route, $title]) {
+            $this->get(route($route))
+                ->assertOk()
+                ->assertSee($title)
+                ->assertSee('This section is a preview');
+        }
     }
 
     public function test_password_can_be_changed_with_current_password_confirmation(): void

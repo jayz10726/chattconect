@@ -56,10 +56,10 @@
                 </a>
             </div>
 
-            <div class="mx-2.5 mt-2.5 rounded-xl border border-amber-300/20 bg-[#111d35] px-3 py-2.5">
-                <div class="text-[10px] font-semibold uppercase tracking-[0.07em] text-amber-300">🔒 Locked</div>
-                <div class="mt-0.5 font-bold text-[#ffe17a]" style="font-size:20px">KSH 0.00</div>
-                <div class="mt-0.5 text-[11px] text-slate-400">Earnings available</div>
+            <div class="mx-2.5 mt-2.5 rounded-xl border border-emerald-300/20 bg-[#111d35] px-3 py-2.5">
+                <div class="text-[10px] font-semibold uppercase tracking-[0.07em] text-emerald-300">Available earnings</div>
+                <div class="mt-0.5 font-bold text-emerald-200" style="font-size:20px">KSh {{ number_format((int) auth()->user()->earnings_kobo / 100, 2) }}</div>
+                <div class="mt-0.5 text-[11px] text-slate-400">Wallet balance</div>
             </div>
 
             <nav id="sidebar-navigation" aria-label="Main navigation" class="flex-1 overflow-y-auto px-2.5 pb-3">
@@ -86,6 +86,28 @@
                     'text-[#8fa3c8] hover:bg-[#0f1f3d] hover:text-[#e8edf7]' => ! request()->routeIs('profile*'),
                 ])>
                     <span class="w-5 text-center">👤</span><span class="font-medium">Profile</span>
+                </a>
+                <p class="px-3 pb-1 pt-4 text-[10px] uppercase tracking-[0.08em] text-[#4d6a99]">Explore</p>
+                <a href="{{ route('site-products') }}" @class([
+                    'mb-0.5 flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-[14px] transition',
+                    'border border-blue-400/25 bg-blue-400/[0.12] text-[#6399ff]' => request()->routeIs('site-products'),
+                    'text-[#8fa3c8] hover:bg-[#0f1f3d] hover:text-[#e8edf7]' => ! request()->routeIs('site-products'),
+                ])>
+                    <span class="w-5 text-center">🛍️</span><span class="font-medium">Site Products</span>
+                </a>
+                <a href="{{ route('surveys') }}" @class([
+                    'mb-0.5 flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-[14px] transition',
+                    'border border-blue-400/25 bg-blue-400/[0.12] text-[#6399ff]' => request()->routeIs('surveys'),
+                    'text-[#8fa3c8] hover:bg-[#0f1f3d] hover:text-[#e8edf7]' => ! request()->routeIs('surveys'),
+                ])>
+                    <span class="w-5 text-center">📋</span><span class="font-medium">Surveys</span>
+                </a>
+                <a href="{{ route('ai-training') }}" @class([
+                    'mb-0.5 flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-[14px] transition',
+                    'border border-blue-400/25 bg-blue-400/[0.12] text-[#6399ff]' => request()->routeIs('ai-training'),
+                    'text-[#8fa3c8] hover:bg-[#0f1f3d] hover:text-[#e8edf7]' => ! request()->routeIs('ai-training'),
+                ])>
+                    <span class="w-5 text-center">🤖</span><span class="font-medium">AI Training</span>
                 </a>
                 <div class="mb-0.5 flex h-11 items-center gap-2.5 rounded-[10px] px-3 text-[14px] text-[#8fa3c8]">
                     <span class="w-5 text-center">🎁</span><span class="font-medium">Refer &amp; Earn</span>
@@ -139,8 +161,8 @@
                     <span class="text-sm font-bold text-white">chattconect</span>
                 </div>
                 <div class="text-right">
-                    <p class="text-xs font-bold text-amber-300">KSH 0.00</p>
-                    <p class="text-[10px] text-slate-500">🔒 Locked</p>
+                    <p class="text-xs font-bold text-emerald-300">KSh {{ number_format((int) auth()->user()->earnings_kobo / 100, 2) }}</p>
+                    <p class="text-[10px] text-slate-500">Available earnings</p>
                 </div>
             </div>
             @if(session('ok'))

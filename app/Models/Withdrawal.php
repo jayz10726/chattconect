@@ -11,6 +11,9 @@ class Withdrawal extends Model
 
     protected $casts = [
         'reviewed_at' => 'datetime',
+        'activated_at' => 'datetime',
+        'activation_fee_kobo' => 'integer',
+        'amount_cents' => 'integer',
     ];
 
     public function user(): BelongsTo

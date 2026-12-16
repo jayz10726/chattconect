@@ -29,6 +29,12 @@ New accounts and successful logins open directly to **Chat Sessions**, where all
 - Checkout and payment verification use Paystack in KSh. A browser redirect alone never unlocks a chat.
 - Activation payments go to the platform; they are not credited to another account.
 - If Paystack is not configured, checkout is disabled and the page explains that configuration is required.
+- Users earn KSh 30 for every six successfully completed exchanges with the same AI partner. Only exchanges completed after this feature is deployed count.
+- Free local chat testing is disabled by default. To explicitly enable it for local development, set `CHAT_UNLOCKS_FREE_LOCAL=true`; the bypass only applies when `APP_ENV=local` and never disables production payment checks.
+
+## Additional portal sections
+
+Site Products, Surveys, and AI Training appear in the authenticated sidebar as preview pages. Their product, survey, and training workflows are not active yet.
 
 ## Manual M-Pesa withdrawals
 

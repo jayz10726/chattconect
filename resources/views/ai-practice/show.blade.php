@@ -180,6 +180,21 @@
 
             </div>
 
+            <dialog id="chat-earning-popup"
+                    aria-labelledby="chat-earning-title"
+                    class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-emerald-300/30 bg-[#111d35] p-0 text-white shadow-2xl backdrop:bg-black/70">
+                <div class="p-6 text-center">
+                    <div class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-400/10 text-3xl" aria-hidden="true">🎉</div>
+                    <h2 id="chat-earning-title" class="mt-4 text-2xl font-extrabold text-emerald-200">
+                        <span id="chat-earning-amount">KSh 30.00</span> earned!
+                    </h2>
+                    <p class="mt-2 text-sm leading-6 text-slate-300">You completed 6 chats with this partner. Your reward has been added to your wallet.</p>
+                    <button id="close-chat-earning-popup" type="button" class="mt-5 w-full rounded-xl bg-emerald-500 px-4 py-3 font-bold text-white transition hover:bg-emerald-400">
+                        Continue chatting
+                    </button>
+                </div>
+            </dialog>
+
 
             {{-- ERROR MESSAGE --}}
             <div id="ai-error"
@@ -329,6 +344,9 @@
     const errorBox = document.getElementById('ai-error');
     const sendButton = document.getElementById('ai-send');
     const typingIndicator = document.getElementById('typing-indicator');
+    const earningPopup = document.getElementById('chat-earning-popup');
+    const earningAmount = document.getElementById('chat-earning-amount');
+    const closeEarningPopup = document.getElementById('close-chat-earning-popup');
 
     const csrf = document.querySelector('meta[name=csrf-token]').content;
 
@@ -510,6 +528,12 @@
             // Display character response.
             addMessage(data.reply, 'assistant');
 
+            if (data.earning?.amount_kobo > 0) {
+                earningAmount.textContent =
+                    `KSh ${(data.earning.amount_kobo / 100).toFixed(2)}`;
+                earningPopup.showModal();
+            }
+
 
         } catch (error) {
 
@@ -528,7 +552,9 @@
 
             sendButton.disabled = false;
 
-            input.focus();
+            if (!earningPopup.open) {
+                input.focus();
+            }
 
             scrollToBottom();
 
@@ -544,6 +570,14 @@
 
         sendMessage(input.value);
 
+    });
+
+    closeEarningPopup.addEventListener('click', function() {
+        earningPopup.close();
+    });
+
+    earningPopup.addEventListener('close', function() {
+        input.focus();
     });
 
 

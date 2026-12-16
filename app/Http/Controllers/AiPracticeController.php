@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Exceptions\PaymentInProgressException;
 use App\Models\AiPersonaUnlockPayment;
 use App\Models\AiPracticeMessage;
+use App\Models\Transaction;
+use App\Models\User;
 use App\Services\KiswahiliRoleplayPartner;
 use App\Services\PaystackAiPersonaUnlockService;
 use App\Services\PaystackGateway;
@@ -147,31 +149,82 @@ class AiPracticeController extends Controller
 
         // Save both sides of the conversation.
 
-        $reply = DB::transaction(function () use (
+        $chatResult = DB::transaction(function () use (
             $request,
             $persona,
             $validated,
             $answer
         ) {
+            $user = User::query()->lockForUpdate()->findOrFail($request->user()->id);
 
             AiPracticeMessage::create([
-                'user_id' => $request->user()->id,
+                'user_id' => $user->id,
                 'persona_slug' => $persona,
                 'speaker' => 'user',
                 'body' => $validated['message'],
             ]);
 
-            return AiPracticeMessage::create([
-                'user_id' => $request->user()->id,
+            $reply = AiPracticeMessage::create([
+                'user_id' => $user->id,
                 'persona_slug' => $persona,
                 'speaker' => 'assistant',
                 'body' => $answer,
             ]);
+
+            DB::table('ai_practice_earning_progress')->insertOrIgnore([
+                'user_id' => $user->id,
+                'persona_slug' => $persona,
+                'completed_chats' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $progress = DB::table('ai_practice_earning_progress')
+                ->where('user_id', $user->id)
+                ->where('persona_slug', $persona)
+                ->lockForUpdate()
+                ->first();
+
+            $completedChats = $progress->completed_chats + 1;
+            DB::table('ai_practice_earning_progress')
+                ->where('id', $progress->id)
+                ->update([
+                    'completed_chats' => $completedChats,
+                    'updated_at' => now(),
+                ]);
+
+            $earningKobo = 0;
+            if ($completedChats % 6 === 0) {
+                $earningKobo = 3000;
+                $user->forceFill([
+                    'earnings_kobo' => (int) $user->earnings_kobo + $earningKobo,
+                ])->save();
+
+                Transaction::create([
+                    'user_id' => $user->id,
+                    'type' => 'message_earning',
+                    'amount_cents' => 0,
+                    'amount_kobo' => $earningKobo,
+                    'currency' => 'KES',
+                    'meta' => [
+                        'persona_slug' => $persona,
+                        'completed_chats' => $completedChats,
+                    ],
+                ]);
+            }
+
+            return [
+                'reply' => $reply,
+                'earning_kobo' => $earningKobo,
+            ];
         });
 
 
         return response()->json([
-            'reply' => $reply->body
+            'reply' => $chatResult['reply']->body,
+            'earning' => $chatResult['earning_kobo'] > 0
+                ? ['amount_kobo' => $chatResult['earning_kobo']]
+                : null,
         ]);
     }
 
@@ -341,7 +394,8 @@ class AiPracticeController extends Controller
 
     private function isGloballyActivated(int $learnerId): bool
     {
-        return AiPersonaUnlockPayment::query()
+        return (app()->environment('local') && config('chatearn.free_local_chat_testing'))
+            || AiPersonaUnlockPayment::query()
                 ->where('learner_id', $learnerId)
                 ->where('status', 'paid')
                 ->exists();

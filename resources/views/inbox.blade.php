@@ -5,7 +5,7 @@
         <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-amber-300/20 bg-amber-300/10 text-xl">🔒</span>
         <div class="min-w-0 flex-1">
             @if($aiChatsActivated)
-                <p class="text-sm font-bold text-emerald-300">AI chats unlocked</p>
+                <p class="text-sm font-bold text-emerald-300">chats unlocked</p>
                 <p class="mt-1 text-sm leading-6 text-slate-300">Your account is activated. All chat partners are ready whenever you are.</p>
             @else
                 <p class="text-sm font-bold text-amber-300">Chats locked — activate to start chatting</p>

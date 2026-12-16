@@ -8,6 +8,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -96,11 +97,12 @@ class ChatUnlockTest extends TestCase
         $this->assertSame(2, AiPracticeMessage::count());
         $this->get(route('ai-practice.show', $persona))
             ->assertOk()
-            ->assertSee('Habari?');
+            ->assertSee('Habari?')
+            ->assertSee('chat-earning-popup', false);
 
         $this->get(route('inbox'))
             ->assertOk()
-            ->assertSee('AI chats unlocked')
+            ->assertSee('chats unlocked')
             ->assertDontSee('Unlock to Chat');
         $this->postJson(route('ai-practice.reply', 'leo-fischer'), ['message' => 'Jambo?'])
             ->assertOk();
@@ -109,6 +111,7 @@ class ChatUnlockTest extends TestCase
     public function test_local_environment_does_not_unlock_personas_without_payment(): void
     {
         $this->app->detectEnvironment(static fn () => 'local');
+        config(['chatearn.free_local_chat_testing' => false]);
         $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
         $account = $this->createUser('user');
 
@@ -116,7 +119,7 @@ class ChatUnlockTest extends TestCase
             ->get(route('inbox'))
             ->assertOk()
             ->assertSee('Chats locked')
-            ->assertDontSee('AI chats unlocked');
+            ->assertDontSee('chats unlocked');
 
         $this->postJson(route('ai-practice.reply', 'sophie-martin'), ['message' => 'Habari?'])
             ->assertForbidden();
@@ -125,6 +128,33 @@ class ChatUnlockTest extends TestCase
 
         $this->assertSame(0, AiPersonaUnlockPayment::count());
         $this->assertSame(0, AiPracticeMessage::count());
+    }
+
+    public function test_free_chat_testing_unlocks_only_in_local_environment(): void
+    {
+        $account = $this->createUser('user');
+        config(['chatearn.free_local_chat_testing' => true]);
+
+        $this->app->detectEnvironment(static fn () => 'local');
+        $this->actingAs($account)
+            ->get(route('inbox'))
+            ->assertOk()
+            ->assertSee('chats unlocked');
+        $this->get(route('ai-practice.show', 'sophie-martin'))
+            ->assertOk()
+            ->assertDontSee('Activate Account');
+        $this->assertSame(0, AiPersonaUnlockPayment::count());
+
+        $this->app->detectEnvironment(static fn () => 'production');
+        $this->get(route('inbox'))
+            ->assertOk()
+            ->assertSee('Chats locked')
+            ->assertDontSee('chats unlocked');
+    }
+
+    public function test_free_local_chat_testing_is_disabled_by_default(): void
+    {
+        $this->assertFalse(config('chatearn.free_local_chat_testing'));
     }
 
     public function test_ai_partner_uses_the_attached_conversational_learning_instructions(): void
@@ -158,6 +188,74 @@ class ChatUnlockTest extends TestCase
                 && str_contains($instructions, 'Do not make every message about learning Kiswahili.')
                 && str_contains($instructions, 'Do not ask a question after every response.');
         });
+    }
+
+    public function test_earnings_are_credited_for_each_six_completed_chats_per_persona(): void
+    {
+        config(['services.gemini.key' => 'test-gemini-key']);
+        Http::fake([
+            '*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [['text' => 'Habari!']],
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $account = $this->createUser('user');
+        $this->pendingGlobalActivation($account)->update(['status' => 'paid', 'paid_at' => now()]);
+
+        foreach (array_fill(0, 5, 'sophie-martin') as $persona) {
+            $this->sendCompletedChat($account, $persona)->assertJsonPath('earning', null);
+        }
+        $this->sendCompletedChat($account, 'leo-fischer');
+        $this->assertSame(0, (int) $account->fresh()->earnings_kobo);
+        $this->assertSame(0, Transaction::where('type', 'message_earning')->count());
+
+        $this->sendCompletedChat($account, 'sophie-martin')
+            ->assertJsonPath('earning.amount_kobo', 3000);
+        $this->assertSame(3000, (int) $account->fresh()->earnings_kobo);
+        $this->assertSame(1, Transaction::where('type', 'message_earning')->count());
+
+        foreach (array_fill(0, 5, 'leo-fischer') as $persona) {
+            $this->sendCompletedChat($account, $persona);
+        }
+        $this->assertSame(6000, (int) $account->fresh()->earnings_kobo);
+
+        foreach (array_fill(0, 6, 'sophie-martin') as $persona) {
+            $response = $this->sendCompletedChat($account, $persona);
+        }
+
+        $response->assertJsonPath('earning.amount_kobo', 3000);
+        $this->assertSame(9000, (int) $account->fresh()->earnings_kobo);
+        $this->assertSame(3, Transaction::where('type', 'message_earning')->count());
+        $this->actingAs($account->fresh())
+            ->get(route('wallet'))
+            ->assertOk()
+            ->assertSee('Available earnings')
+            ->assertSee('KSh 90.00')
+            ->assertSee('Chat earnings');
+    }
+
+    public function test_failed_ai_reply_does_not_count_toward_chat_earnings(): void
+    {
+        config(['services.gemini.key' => 'test-gemini-key']);
+        Http::fake([
+            '*' => Http::response(['candidates' => []]),
+        ]);
+
+        $account = $this->createUser('user');
+        $this->pendingGlobalActivation($account)->update(['status' => 'paid', 'paid_at' => now()]);
+
+        $this->actingAs($account)
+            ->postJson(route('ai-practice.reply', 'sophie-martin'), ['message' => 'Habari?'])
+            ->assertServiceUnavailable();
+
+        $this->assertSame(0, (int) $account->fresh()->earnings_kobo);
+        $this->assertSame(0, AiPracticeMessage::count());
+        $this->assertSame(0, DB::table('ai_practice_earning_progress')->count());
+        $this->assertSame(0, Transaction::where('type', 'message_earning')->count());
     }
 
     public function test_activation_checkout_uses_configured_ksh_amount_and_all_chat_entitlement(): void
@@ -263,7 +361,7 @@ class ChatUnlockTest extends TestCase
 
         $this->get(route('inbox'))
             ->assertOk()
-            ->assertSee('AI chats unlocked')
+            ->assertSee('chats unlocked')
             ->assertSee('Sophie Martin')
             ->assertSee('Leo Fischer')
             ->assertDontSee('Unlock to Chat');
@@ -397,6 +495,14 @@ class ChatUnlockTest extends TestCase
             'amount_kobo' => 10000,
             'status' => 'pending',
         ]);
+    }
+
+    private function sendCompletedChat(User $account, string $persona)
+    {
+        return $this->actingAs($account)
+            ->postJson(route('ai-practice.reply', $persona), ['message' => 'Habari?'])
+            ->assertOk()
+            ->assertJsonStructure(['reply']);
     }
 
     private function successfulAiPaystackData(AiPersonaUnlockPayment $payment): array
